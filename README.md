@@ -148,7 +148,7 @@ The author assumes no responsibility for hardware failure, system instability, o
 ====================================================================================
 # **📖Regime-Adaptive Mean-Variance Optimization & Multi-Model Consensus Engine**
 
-This documentation provides an exhaustive, sequential breakdown of the Alpha Dominator v10.0, a robust framework algorithmic trading strategy engineered to navigate complex market regimes through a synthesis of machine learning, macro-economic veto guards, and entropy-weighted optimization. Established by PARVAUX, a Public Finance major at National Chengchi University, the system represents a "Safety-First" approach to high-alpha asset management.
+This documentation provides an exhaustive, sequential breakdown of the Alpha Dominator v10.0, a robust framework algorithmic trading strategy engineered to navigate complex market regimes through a synthesis of machine learning, macro-economic veto guards, and entropy-weighted optimization. Established by PARVAUX, a Public Finance and Economics double major at National Chengchi University, the system represents a "Safety-First" approach to high-alpha asset management.
 
 **I. Prosperous Configuration (StrategyConfig)**
 
