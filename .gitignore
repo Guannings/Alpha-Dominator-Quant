@@ -4,3 +4,12 @@ __pycache__/
 *.csv
 *.log
 .DS_Store
+
+# downloaded prices (evaluate.py keeps them here; not redistributed)
+data_cache/
+results_quick/
+.pytest_cache/
+
+# the one exception to *.csv: the result tables
+!results/
+!results/*.csv

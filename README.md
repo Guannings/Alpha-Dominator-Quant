@@ -1,3 +1,156 @@
+# The Alpha Dominator v10.0 (frozen)
+
+A Streamlit backtester that allocates across eleven US ETFs with a walk-forward
+XGBoost and decision-tree signal, rule-based vetoes and an SLSQP optimiser. It
+is the earlier version of
+[alpha_dual_engine](https://github.com/Guannings/alpha_dual_engine).
+
+**The trading rules have not been changed since 7 February 2026.** The
+repository is kept for that reason: the months since then are data the rules
+were never tuned on, which makes it possible to test them honestly. In
+December 2026 the measurement was corrected (the rules were not) and the test
+below was added.
+
+The long write-up further down this page is the original description from
+February 2026, kept as it was written.
+[Where it does not match the code](#where-the-original-write-up-does-not-match-the-code)
+is listed before it.
+
+## What the rules give when measured properly
+
+`python evaluate.py` runs the frozen rules without the dashboard and writes
+the tables in [`results/`](results/). Prices are Yahoo Finance closes up to 24 December 2026. The backtest runs from 17 October 2016 to 24 December 2026;
+"since the freeze" means the 225 trading days after 7 February 2026, which hold 6 rebalances.
+
+![Growth of 1 under the frozen rules from every start day, against QQQ, SPY and the rules' first allocation](results/equity.png)
+
+| | CAGR | Volatility | Sharpe | Worst drawdown | Since the freeze |
+|---|---|---|---|---|---|
+| The rules as first published (same-day fills) | 19.7% | 23.8% | 0.66 | −30.1% | +20.2% |
+| **The rules, fills corrected** | 17.7% | 23.8% | 0.58 | −30.1% | +15.5% |
+| SPY, bought and held | 14.9% | 18.1% | 0.60 | −33.7% | +8.4% |
+| QQQ, bought and held | 19.7% | 22.9% | 0.69 | −35.1% | +12.3% |
+| The eleven funds in equal weight | 13.7% | 14.1% | 0.69 | −22.4% | +5.9% |
+| SPY above its 200-day average, otherwise SHY | 10.5% | 12.2% | 0.54 | −24.3% | +1.9% |
+| The rules' own first allocation, held throughout | 24.0% | 26.7% | 0.75 | −34.8% | +15.6% |
+| QQQ, XLK, SMH and VGT in equal parts | 24.0% | 26.5% | 0.75 | −37.3% | +16.0% |
+
+Sharpe is (CAGR − 4%) / volatility, as the app defines it. Every row pays 10
+basis points per unit of turnover and trades at a day's close for the next
+day's return, except the first row. Each row is measured from its first close,
+which leaves out the cost of the first purchase; the dashboard counts it and
+prints about 0.1 point less. `tests/test_readme.py` rebuilds this table and
+the figures below from `results/` and fails if they differ.
+
+The table is one start day and one set of prices. Points 2 and 3 are why the
+rest of this section reports ranges.
+
+1. **Same-day fills flattered the default run by about 2 points a year, and a
+   typical start day by about half a point.** The first version let a
+   portfolio chosen at a day's close also earn that day's return. At the
+   default start day that is
+   worth 2.0 points of CAGR (19.7% → 17.7%, Sharpe 0.66 → 0.58),
+   the 2nd largest gain of the 42 start days: a handful of
+   regime switches fell on days with large moves. Across all start days the
+   gain has a median of 0.6 points and runs from −1.5 to +2.0;
+   at 8 of the 42 the old fills did worse.
+   The second correction, a 21-day gap between the training labels and the
+   year being predicted, changes no rebalance decision at the default start
+   day (the two sets of probabilities correlate 0.987) and
+   at least one at 35 of the 42. It moves a start day's
+   CAGR by between −1.9 and +1.7 points and leaves the picture as
+   it is: without the gap the median CAGR is 16.3% and the rules beat QQQ on Sharpe from 12 start days.
+
+2. **The start day decides the result.** The rules rebalance every 42 trading
+   days. Starting the same backtest on each of the 42 possible days gives a
+   CAGR between 5.9% and 26.0% (median 16.1%) and a Sharpe
+   between 0.09 and 0.91 (median 0.52). The default start day
+   ranks 18th of 42. The rules beat QQQ on Sharpe
+   from 13 of the 42 start days and SPY from 17.
+
+3. **So does rounding.** Multiplying every price by a random factor that
+   differs from 1 by about one part in ten billion leaves the model's
+   probabilities exactly as they were and still moves a portfolio weight
+   by up to 27 percentage points.
+   Over 20 such runs the default start day's CAGR ranges from 18.2% to 21.4%,
+   on prices no data feed would tell apart. The cause is in the optimiser. It
+   keeps a solver's answer only if the solver reports success; when none of
+   its three starts does, it discards their answers and buys a fixed basket
+   instead, and whether a start is flagged as converged can turn on the last
+   bits of its inputs. The run in the table fell back to that basket
+   at 4 of its 62 rebalances, all of them DEFENSIVE; the count moved
+   between 3 and 7 in the nudged runs. The table's run is
+   also the lowest of the lot:
+   all 20 nudged runs did better (median 18.7%).
+   A single backtest figure for these rules is not reproducible to better
+   than a couple of points a year. The price file is not redistributed, and a
+   fresh download differs from it in the last decimal places, so a rerun of
+   `evaluate.py` will not reproduce the table's digits. The spread across
+   start days is what reproduces.
+
+4. **Most of the time the rules hold a technology basket.**
+   The median rebalance changes the target weights by 8%, and 25 of 61 change them by less than 5%.
+   RISK_ON averages 96% in QQQ, XLK, SMH and VGT.
+   In 6 of the 25 DEFENSIVE rebalances those four still make up over 80% of the
+   portfolio, because the turnover penalty keeps it where it was
+   (with the penalty removed that happens in 0 of the 25); bonds and
+   gold exceed 30% in 13 of the 25. Daily returns
+   correlate 0.83 with the four funds held in equal parts. Holding the
+   rules' own first allocation for the whole period beats the rules:
+   24.0% a year against 17.7% in the table and 18.7% for the median nudged run.
+   As a diagnostic only, since the penalty is one of the frozen rules: the
+   default start day gives 20.6% and a Sharpe of 0.77 with the penalty at 0.3, 19.5% and 0.84 with none.
+   One start day each, which point 2 says not to trust.
+
+5. **Since the freeze the rules are ahead at the default start day, with more
+   risk, and not from every start day.**
+   +15.5% against +12.3% for QQQ and +8.4% for SPY,
+   at a volatility of 36% against 25% and 16% and a drawdown of −28% against −20% and −12%.
+   Across the 42 start days the same months return
+   between −17.7% and +18.9%, median +6.7%, which is below SPY.
+
+None of this says the idea cannot work. It says this backtest cannot tell.
+
+## Where the original write-up does not match the code
+
+| The write-up or the app says | The code does |
+|---|---|
+| A Rate Shock Guard vetoes risk in inflationary regimes ("The 2022 Shield") | The guard needs a negative "equity risk premium". That input is (SPY's one-year average price / its price) − 0.04. It was above zero on all 4,075 days of data (lowest 0.785) and would turn negative only with SPY above 25 times its own one-year average. The guard has never fired, and the code reads no inflation or yield series. |
+| A "Consensus Rule": risk is taken only when both models agree | The backtest trades on the average of the two models' probabilities against 0.55. The both-agree rule is scored and logged, nothing more. |
+| "eliminating any possibility of look-ahead bias" | The first version let a portfolio earn the return of the day whose close it was chosen on, and trained on labels reaching 21 days into the year being predicted. Both are corrected by default; `execution='same_bar'` and `purge=False` reproduce the old behaviour exactly. |
+| "rigorous, out-of-sample validation" over "a 15-year historical horizon" | The backtest covers about ten years. It was not out of sample: pull request #3 chose the fund universe "to target >20% CAGR" and added SMH and VGT, and pull request #11 added the Anxiety Veto to address "poor Sniper Scores in Windows 7-8 (2021-2022)". Only the months since the freeze are untouched. |
+| Rebalancing adapts between 21, 42 and 63 days | The period is fixed at 42. |
+| Each year the training window discards its oldest year | The window only grows. |
+| A Sniper Score of 75.7% | At the default start day 27 of 33 RISK_ON calls were followed by a higher SPY 21 trading days later (82%), which looks better than the 69% of all days on which that happened. It is one phase of 42: across the start days the share runs from 47% to 90% (median 68%), and over all 1,386 days the rule says RISK_ON it is 68%, against 71% on the other days. The calls do not beat the base rate. |
+| A 19.5% CAGR (in the app's disclaimer) | That figure was typed in, not computed. It is removed; the table above replaces it. |
+| A growth floor that rises from 20% to 60% as the model's probability goes from 55% to 75%, an IR filter, a 35% cap, a minimum Effective N of 3 | The 20% to 60% scale is a penalty on the optimiser's objective, not a floor, and reaches 60% at a probability of 0.80. The four growth funds skip the IR filter. A single eligible fund gets 100%; with two, the 35% cap cannot be met and a fixed split is used (the rebalance of 22 December 2026 is half XLE, half SHY). Effective N is displayed, not enforced. |
+| The ML Threshold slider | It did not reach the trading rule: 0.55 was typed in. It only moved a tick mark and a warning on the dashboard. It now reaches the rule. |
+| The "Train (Ref)" line on the model-health chart | It was the constant 0.65. It is now measured. |
+| A Monte Carlo that builds a 1.26-billion-point matrix and draws 100 paths with a 95% confidence band | It keeps one million end values and 10,000 paths, draws all 10,000 with their mean and no band, and simulates one fixed portfolio with constant drift and volatility, not the strategy. |
+
+Not fixed here, on purpose: the rules themselves. Changing them would end the
+test. The maintained version is
+[alpha_dual_engine](https://github.com/Guannings/alpha_dual_engine).
+
+## Running the test and the tests
+
+```bash
+pip install -r requirements.txt pytest
+
+python evaluate.py            # downloads prices once, then about 12 minutes; writes results/
+python evaluate.py --quick    # 6 start days and 4 rounding runs, 2 minutes; writes results_quick/
+python -m pytest              # made-up market, nothing downloaded, about a minute
+```
+
+`evaluate.py` keeps the downloaded prices in `data_cache/` (not tracked). The
+committed tables were made with `--end 2026-12-25`. The tests cover the fills
+(the value of the account on the day a portfolio is chosen must not depend on
+the choice), what the backtest hands to the optimiser and the regime rule at
+each rebalance (nothing dated after the decision), the use of time (results,
+indicators and forecasts up to a date must not change when later prices do),
+the training gap, each row and column of the evaluation, and this page's
+numbers.
+
 # **🚀 How to Run the Docker File**
 
 This project is fully containerized to ensure reproducibility. 
@@ -40,7 +193,7 @@ docker build --no-cache -t alpha-dominator .
 
 ### 5. Launching the Dashboard (Choose One Method)
 
-Method A: The "One-Click" Launch (Recommended) Best for first-time setup. This script automatically handles the build, cache-clearing, and port mapping to ensure the 1M simulations work correctly.
+Method A: The "One-Click" Launch (Recommended) Best for first-time setup. This script builds the image and starts the container with the port mapped.
 
 ```bash
 # 1. Make the script executable (only needed once)
@@ -61,7 +214,7 @@ docker build --no-cache -t alpha-dominator .
 
 ```bash
 # 2. Run the Container
-docker run --rm --dns 8.8.8.8 -p 8501:8501 alpha-dominator
+docker run --rm --dns 8.8.8.8 -p 127.0.0.1:8501:8501 alpha-dominator
 ```
 
 ### 💡 Troubleshooting & Best Practices
@@ -131,7 +284,7 @@ a. Past Performance: Historical returns (such as the CAGR in any plots generated
 
 b. Simulation Limitations: Monte Carlo simulations are probabilistic models based on assumptions (such as constant drift and volatility) that may not reflect real-world market conditions, black swan events, or liquidity crises.
 
-c. Model Vetoes: While the Rate Shock Guard and Anxiety Veto are designed to mitigate losses, they are based on historical thresholds that may fail in unprecedented macro-economic environments.
+c. Model Vetoes: While the trend, volatility and Anxiety vetoes are designed to mitigate losses, they are based on historical thresholds that may fail in unprecedented macro-economic environments. The Rate Shock Guard in this version never triggers (see the top of this page).
 
 d. Market Data: Data fetched from third-party APIs (e.g., Yahoo Finance) may be delayed, inaccurate, or incomplete.
 
@@ -147,6 +300,11 @@ The author assumes no responsibility for hardware failure, system instability, o
 
 ====================================================================================
 # **📖Regime-Adaptive Mean-Variance Optimization & Multi-Model Consensus Engine**
+
+> **This is the original write-up from February 2026, kept as it was written.**
+> Several of its statements do not match the code. They are listed in
+> [Where the original write-up does not match the code](#where-the-original-write-up-does-not-match-the-code)
+> near the top of this page, and the results there replace the figures quoted below.
 
 This documentation provides an exhaustive, sequential breakdown of the Alpha Dominator v10.0, a robust framework algorithmic trading strategy engineered to navigate complex market regimes through a synthesis of machine learning, macro-economic veto guards, and entropy-weighted optimization. Established by PARVAUX, a Public Finance and Economics double major at National Chengchi University, the system represents a "Safety-First" approach to high-alpha asset management.
 
@@ -466,4 +624,4 @@ The Alpha Dominator v10.0 represents a modern evolution in finance and asset man
 
 This project was built using an AI-Accelerated Workflow.
 
-Large Language Models (Gemini, Claude Opus 4.5) were utilized to accelerate syntax generation and boilerplate implementation, allowing the focus to remain on quantitative logic, parameter tuning, and risk management validation.
+Large Language Models (Gemini, Claude Opus 4.5, GitHub Copilot) were utilized to accelerate syntax generation and boilerplate implementation, allowing the focus to remain on quantitative logic, parameter tuning, and risk management validation.
