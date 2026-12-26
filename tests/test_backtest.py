@@ -158,3 +158,34 @@ def test_default_is_next_bar():
     assert signature.parameters["start_offset"].default == 0
     training = inspect.signature(app.AdaptiveRegimeClassifier.walk_forward_train)
     assert training.parameters["purge"].default is True
+
+
+def test_backtest_runs_on_read_only_price_arrays(market):
+    """
+    pandas 3 hands out read-only arrays. The first version changed one in
+    place and stopped on the first day of the backtest with "assignment
+    destination is read-only".
+    """
+    assets = market.all_tickers
+    try:
+        context = pd.option_context("mode.copy_on_write", True)
+    except Exception:                       # the option is gone once it is always on
+        context = None
+    def run():
+        return run_engine(market, FixedOptimizer(assets, [one_asset(assets, "QQQ")]), FixedClassifier())[0]
+    if context is None:
+        results = run()
+    else:
+        with context:
+            results = run()
+    assert len(results) > 1000 and results["Portfolio"].iloc[-1] > 0
+
+
+def test_missing_returns_count_as_zero_and_nothing_is_changed_in_place():
+    import inspect
+    import re
+    source = inspect.getsource(app.BacktestEngine.run)
+    assert "np.nan_to_num(daily_ret, nan=0.0)" in source
+    # no positional second argument anywhere in the app: that argument is `copy`
+    whole = inspect.getsource(app)
+    assert not re.search(r"nan_to_num\([^)]*,\s*[0-9]", whole)

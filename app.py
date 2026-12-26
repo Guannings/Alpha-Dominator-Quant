@@ -967,7 +967,9 @@ class BacktestEngine:
             prev_date = valid_dates[i - 1]
 
             daily_ret = returns.loc[date][optimizer.assets].values
-            daily_ret = np.nan_to_num(daily_ret, 0)
+            # nan=0.0 by name. A bare 0 as the second argument means copy=False, an in-place
+            # change that pandas 3 refuses on the read-only array .values now returns.
+            daily_ret = np.nan_to_num(daily_ret, nan=0.0)
 
             if next_bar:
                 # today's return is earned on what was held at yesterday's close

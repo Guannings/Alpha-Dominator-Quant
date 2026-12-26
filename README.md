@@ -127,6 +127,7 @@ None of this says the idea cannot work. It says this backtest cannot tell.
 | The ML Threshold slider | It did not reach the trading rule: 0.55 was typed in. It only moved a tick mark and a warning on the dashboard. It now reaches the rule. |
 | The "Train (Ref)" line on the model-health chart | It was the constant 0.65. It is now measured. |
 | A Monte Carlo that builds a 1.26-billion-point matrix and draws 100 paths with a 95% confidence band | It keeps one million end values and 10,000 paths, draws all 10,000 with their mean and no band, and simulates one fixed portfolio with constant drift and volatility, not the strategy. |
+| It "runs consistently" in any environment through Docker | The requirements are not pinned, so a fresh build installs pandas 3, and under it the first version's backtest stopped on its first day ("assignment destination is read-only"). Fixed; the numbers do not change. |
 
 Not fixed here, on purpose: the rules themselves. Changing them would end the
 test. The maintained version is
