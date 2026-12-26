@@ -134,21 +134,30 @@ class DataManager:
                 else:
                     prices = data[['Close']].copy()
                 if self.VIX_TICKER in prices.columns:
-                    self.vix = prices[self.VIX_TICKER].copy()
+                    vix = prices[self.VIX_TICKER].copy()
                     prices = prices.drop(columns=[self.VIX_TICKER])
                 else:
-                    self.vix = prices['SPY'].pct_change().rolling(21).std() * np.sqrt(252) * 100
-                available = [t for t in self.all_tickers if t in prices.columns]
-                self.all_tickers = available
-                self.prices = prices[available].ffill().bfill().dropna()
-                self.returns = self.prices.pct_change().dropna()
-                self.vix = self.vix.reindex(self.prices.index).ffill().bfill()
-                self._calculate_indicators()
+                    vix = prices['SPY'].pct_change().rolling(21).std() * np.sqrt(252) * 100
+                self.set_prices(prices, vix)
                 return
             except Exception as e:
                 logger.warning(f"Attempt {attempt + 1} failed: {e}")
                 if attempt == max_retries - 1:
                     raise RuntimeError("Data loading failed")
+
+    def set_prices(self, prices: pd.DataFrame, vix: pd.Series) -> None:
+        """
+        Use these closing prices (one column per ticker) and this VIX series.
+
+        load_data() calls this after downloading; evaluate.py and the tests call
+        it directly with a saved or a made-up price table.
+        """
+        available = [t for t in self.all_tickers if t in prices.columns]
+        self.all_tickers = available
+        self.prices = prices[available].ffill().bfill().dropna()
+        self.returns = self.prices.pct_change().dropna()
+        self.vix = vix.reindex(self.prices.index).ffill().bfill()
+        self._calculate_indicators()
 
     def _calculate_indicators(self) -> None:
         self.sma_200 = self.prices.rolling(self.config.sma_lookback).mean()
@@ -273,69 +282,88 @@ class AdaptiveRegimeClassifier:
         self.current_rebalance_period = 42
         self.model_stability = 'UNKNOWN'
 
-    def walk_forward_train(self, features, returns, initial_train_years=5, step_months=12):
-        # --- CORRECTED FIX ---
-        # We check 'returns' because that is the name of the argument above
+    @staticmethod
+    def _consensus(probs_a, probs_b, trends) -> np.ndarray:
+        """1 where both models are bullish and the trend is up. Scored and logged only."""
+        return ((np.asarray(probs_a) > 0.55) & (np.asarray(probs_b) > 0.50)
+                & (np.asarray(trends) > 0)).astype(int)
+
+    def walk_forward_train(self, features, returns, initial_train_years=5, step_months=12,
+                           purge: bool = True):
+        """
+        Train both models on an expanding window and predict the following year.
+
+        A day's label is whether SPY rose over the NEXT 21 trading days.
+
+        purge=True (the default since December 2026):
+          * a day whose 21 days have not all happened yet has no label, and
+          * the last 21 days before each test window are left out of training,
+            because their labels are made of returns inside that window.
+        purge=False reproduces the first published behaviour: those 21 days are
+        trained on, and days with no outcome yet are labelled "down".
+        """
         if features.empty or returns.empty:
             logger.warning("Data is empty. Returning neutral probabilities.")
             return pd.Series(0.5, index=features.index)
-        # ---------------------
 
         logger.info("Starting adaptive walk-forward training (CONSENSUS ENGINE)")
         self.feature_names = features.columns.tolist()
 
-        # Now we define target, so the rest of the code works
-        target = (returns.shift(-21).rolling(21).sum() > 0).astype(int).dropna()
+        horizon = 21
+        forward_return = returns.shift(-horizon).rolling(horizon).sum()
+        if purge:
+            target = (forward_return > 0).astype(float).where(forward_return.notna())
+            gap = horizon
+        else:
+            target = (forward_return > 0).astype(int)
+            gap = 0
 
         valid_idx = features.index.intersection(target.index)
         X, y = features.loc[valid_idx], target.loc[valid_idx]
+        self.labels = y  # with purge=True, NaN where the 21 days have not all happened yet
         probabilities = pd.Series(index=X.index, dtype=float)
         dates = X.index
         train_end_idx = max(dates.get_indexer([dates[0] + pd.DateOffset(years=initial_train_years)], method='ffill')[0],
                             500)
 
         shap_values_list, shap_features_list = [], []
+        shap_rng = np.random.default_rng(42)
+        self.train_windows = []  # (first test date, last training date) of every window
 
         while train_end_idx < len(dates) - 42:
-            train_dates = dates[:train_end_idx]
+            train_dates = dates[:train_end_idx - gap]
+            train_dates = train_dates[y.loc[train_dates].notna().values]
             test_dates = dates[train_end_idx:min(train_end_idx + 252, len(dates))]
             if len(test_dates) < 42:
                 break
 
-            X_train, y_train = X.loc[train_dates], y.loc[train_dates]
+            X_train, y_train = X.loc[train_dates], y.loc[train_dates].astype(int)
             X_test, y_test = X.loc[test_dates], y.loc[test_dates]
 
             # Fit Both Models
             self.model_alpha.fit(X_train, y_train)
             self.model_beta.fit(X_train, y_train)
 
-            # CONSENSUS LOGIC
             probs_a = self.model_alpha.predict_proba(X_test)[:, 1]
             probs_b = self.model_beta.predict_proba(X_test)[:, 1]
-            test_trends = X_test['trend_score']
 
-            # Predict 1 ONLY if Both Agree > Threshold AND Trend > 0
-            test_preds = []
-            for pa, pb, t in zip(probs_a, probs_b, test_trends):
-                if pa > 0.55 and pb > 0.50 and t > 0:
-                    test_preds.append(1)
-                else:
-                    test_preds.append(0)
+            # The "consensus" rule is a diagnostic: it is scored and logged here.
+            # The backtest trades on the average of the two probabilities (below).
+            test_preds = self._consensus(probs_a, probs_b, X_test['trend_score'])
+            scored = y_test.notna().values
+            test_score = float(np.mean(test_preds[scored] == y_test.values[scored])) if scored.any() else float('nan')
 
-            test_score = np.mean(test_preds == y_test)
+            # SNIPER SCORE (precision of the consensus rule's buy calls)
+            buys = scored & (test_preds == 1)
+            sniper_score = float(np.mean(y_test.values[buys] == 1)) if buys.any() else 1.0
 
-            # CALCULATE SNIPER SCORE (Precision)
-            buy_signals = [i for i, x in enumerate(test_preds) if x == 1]
-            if len(buy_signals) > 0:
-                wins = sum([1 for i in buy_signals if y_test.iloc[i] == 1])
-                sniper_score = wins / len(buy_signals)
-            else:
-                sniper_score = 1.0
-
-            self.train_scores.append(0.65)
+            train_preds = self._consensus(self.model_alpha.predict_proba(X_train)[:, 1],
+                                          self.model_beta.predict_proba(X_train)[:, 1], X_train['trend_score'])
+            self.train_scores.append(float(np.mean(train_preds == y_train.values)))
             self.test_scores.append(test_score)
             self.window_dates.append(test_dates[0])
-            self.selected_rebalance_periods.append(63)
+            self.train_windows.append((test_dates[0], train_dates[-1]))
+            self.selected_rebalance_periods.append(self.current_rebalance_period)
 
             # Store Feature Importance (from Model A)
             if hasattr(self.model_alpha, 'feature_importances_'):
@@ -345,7 +373,7 @@ class AdaptiveRegimeClassifier:
             # SHAP Calculation
             try:
                 if len(X_test) > 10:
-                    sample_idx = np.random.choice(len(X_test), min(50, len(X_test)), replace=False)
+                    sample_idx = shap_rng.choice(len(X_test), min(50, len(X_test)), replace=False)
                     X_sample = X_test.iloc[sample_idx]
                     explainer = shap.TreeExplainer(self.model_alpha)
                     shap_vals = explainer.shap_values(X_sample)
@@ -367,7 +395,7 @@ class AdaptiveRegimeClassifier:
 
         # Calculate Model Stability
         if self.test_scores:
-            test_scores_std = np.std(self.test_scores)
+            test_scores_std = np.nanstd(self.test_scores)
             if test_scores_std < 0.10:
                 self.model_stability = 'HIGH'
             elif test_scores_std < 0.15:
@@ -394,8 +422,8 @@ class AdaptiveRegimeClassifier:
         if tlt_momentum < -0.03 and equity_risk_premium < 0:
             return 'DEFENSIVE'
 
-        # 4. CONSENSUS PROBABILITY
-        if ml_prob > 0.55:
+        # 4. AVERAGE PROBABILITY OF THE TWO MODELS
+        if ml_prob > self.config.ml_threshold:
             return 'RISK_ON'
 
         return 'RISK_REDUCED'
@@ -882,14 +910,38 @@ class BacktestEngine:
             information_ratio: pd.DataFrame,
             classifier: AdaptiveRegimeClassifier,
             optimizer: 'AlphaDominatorOptimizer',
-            lookback_days: int = 252
+            lookback_days: int = 252,
+            execution: str = 'next_bar',
+            start_offset: int = 0
     ) -> pd.DataFrame:
-        """Execute backtest with adaptive rebalancing and IR filter."""
-        logger.info("Starting backtest with adaptive rebalancing")
+        """
+        Execute the backtest.
+
+        execution='next_bar' (the default since December 2026): a rebalance
+        decided on a day's close is paid for at that close and first earns the
+        NEXT day's return. Between rebalances the holdings drift with prices.
+        Portfolio and benchmark are both bought at the first close.
+
+        execution='same_bar' reproduces the first published behaviour: the new
+        weights also earn the return of the day whose close they were decided
+        on, which uses information that was not available when that return was
+        earned, and the weights are reset to target every day at no cost.
+
+        start_offset moves the first rebalance later by that many trading days.
+        The rebalance cycle is 42 days long, so 0 to 41 covers every start day.
+        """
+        if execution not in ('next_bar', 'same_bar'):
+            raise ValueError("execution must be 'next_bar' or 'same_bar'")
+        if start_offset < 0:
+            raise ValueError("start_offset cannot be negative")
+        logger.info(f"Starting backtest ({execution} fills, start offset {start_offset})")
+        next_bar = execution == 'next_bar'
 
         portfolio_value = self.initial_capital
         benchmark_value = self.initial_capital
         current_weights = np.zeros(optimizer.n_assets)
+        holdings = np.zeros(optimizer.n_assets)  # money in each asset (next_bar fills)
+        cash = portfolio_value
 
         valid_dates = (ml_probs.dropna().index
                        .intersection(prices.index)
@@ -898,7 +950,7 @@ class BacktestEngine:
                        .intersection(raw_momentum.dropna().index)
                        .intersection(information_ratio.dropna().index))
 
-        start_idx = lookback_days
+        start_idx = lookback_days + start_offset
         if start_idx >= len(valid_dates):
             raise ValueError("Insufficient data")
 
@@ -915,7 +967,16 @@ class BacktestEngine:
             prev_date = valid_dates[i - 1]
 
             daily_ret = returns.loc[date][optimizer.assets].values
-            daily_ret = np.nan_to_num(daily_ret, 0)
+            # nan=0.0 by name. A bare 0 as the second argument means copy=False, an in-place
+            # change that pandas 3 refuses on the read-only array .values now returns.
+            daily_ret = np.nan_to_num(daily_ret, nan=0.0)
+
+            if next_bar:
+                # today's return is earned on what was held at yesterday's close
+                holdings = holdings * (1 + daily_ret)
+                portfolio_value = holdings.sum() + cash
+                if i > start_idx:
+                    benchmark_value *= (1 + np.dot(bench_weights, daily_ret))
 
             ml_prob = ml_probs.loc[date]
             if np.isnan(ml_prob):
@@ -947,7 +1008,11 @@ class BacktestEngine:
                 if diagnostics:
                     self.diagnostics_history.append(diagnostics)
 
-                turnover = np.sum(np.abs(new_weights - current_weights))
+                if next_bar and portfolio_value > 0:
+                    held_weights = holdings / portfolio_value  # where prices have carried them
+                else:
+                    held_weights = current_weights
+                turnover = np.sum(np.abs(new_weights - held_weights))
                 cost = portfolio_value * turnover * (self.config.transaction_cost_bps / 10000)
                 portfolio_value -= cost
                 total_costs += cost
@@ -955,6 +1020,9 @@ class BacktestEngine:
                 self.transaction_costs.append(cost)
                 self.rebalance_periods_used.append(rebalance_period)
                 current_weights = new_weights
+                if next_bar:
+                    holdings = new_weights * portfolio_value
+                    cash = portfolio_value - holdings.sum()
                 days_since_rebalance = 0
 
                 is_buy_signal = 1 if regime == 'RISK_ON' else 0
@@ -973,8 +1041,9 @@ class BacktestEngine:
             else:
                 regime = self.regimes[-1] if self.regimes else 'RISK_REDUCED'
 
-            portfolio_value *= (1 + np.dot(current_weights, daily_ret))
-            benchmark_value *= (1 + np.dot(bench_weights, daily_ret))
+            if not next_bar:
+                portfolio_value *= (1 + np.dot(current_weights, daily_ret))
+                benchmark_value *= (1 + np.dot(bench_weights, daily_ret))
 
             self.dates.append(date)
             self.portfolio_values.append(portfolio_value)
@@ -987,6 +1056,8 @@ class BacktestEngine:
         self._calculate_sniper_score(prices, valid_dates)
 
         self.final_weights = current_weights.copy()
+        self.final_holdings = holdings.copy()
+        self.execution = execution
         self.final_ir = information_ratio.iloc[-1]
         self.final_diagnostics = self.diagnostics_history[-1] if self.diagnostics_history else {}
 
@@ -1213,7 +1284,7 @@ class MonteCarloSimulator:
         self.risk_free_rate = risk_free_rate
 
         # We only store full paths for a small subset to save RAM
-        self.n_display_paths = 10000
+        self.n_display_paths = min(10000, n_simulations)  # the input allows as few as 1,000
         self.display_paths: Optional[np.ndarray] = None
 
         self.ending_values: Optional[np.ndarray] = None
@@ -1619,6 +1690,9 @@ def main():
 
     st.title("🎯 The Alpha Dominator v10.0")
     st.markdown("**IR Filter + Growth Anchor + Regularized ML**")
+    st.caption("Fills: a portfolio chosen at a day's close first earns the next day's return "
+               "(corrected in December 2026). The trading rules are unchanged since 7 February "
+               "2026. The README reports what the correction changes.")
 
     # ==========================================================================
     # SIDEBAR CONTROLS
@@ -1895,9 +1969,9 @@ Nothing in this repository constitutes professional financial, legal, or tax adv
 
 ### 3. Risk of Loss
 All investments involve risk, including the possible loss of principal.
-  **a. Past Performance:** Historical returns (such as the 19.5% CAGR) and volatility data used in these simulations are not indicative of future results.
+  **a. Past Performance:** Historical returns and volatility data used in these simulations are not indicative of future results.
   **b. Simulation Limitations:** Monte Carlo simulations are probabilistic models based on assumptions (such as constant drift and volatility) that may not reflect real-world market conditions, black swan events, or liquidity crises.
-  **c. Model Vetoes:** While the Rate Shock Guard and Anxiety Veto are designed to mitigate losses, they are based on historical thresholds that may fail in unprecedented macro-economic environments.
+  **c. Model Vetoes:** While the trend, volatility and Anxiety vetoes are designed to mitigate losses, they are based on historical thresholds that may fail in unprecedented macro-economic environments. The Rate Shock Guard in this version never triggers (see the README).
   **d. Market Data:** Data fetched from third-party APIs (e.g., Yahoo Finance) may be delayed, inaccurate, or incomplete.
 
 ### 4. Hardware and Computation Liability

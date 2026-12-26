@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # the version the Dockerfile uses
+
+      - name: Install packages
+        run: pip install -r requirements.txt pytest
+
+      - name: Versions
+        run: python -c "import numpy, pandas, xgboost, sklearn, scipy; print('numpy', numpy.__version__, 'pandas', pandas.__version__, 'xgboost', xgboost.__version__, 'sklearn', sklearn.__version__, 'scipy', scipy.__version__)"
+
+      # the tests use a made-up market; nothing is downloaded
+      - name: Run the tests
+        run: python -m pytest -q

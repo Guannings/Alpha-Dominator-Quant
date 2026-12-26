@@ -1,0 +1,366 @@
+{
+  "data": {
+    "first_day": "2010-10-18",
+    "last_day": "2026-12-24",
+    "tickers": [
+      "SPY",
+      "QQQ",
+      "IWM",
+      "XLK",
+      "XLE",
+      "SMH",
+      "VGT",
+      "TLT",
+      "IEF",
+      "SHY",
+      "GLD"
+    ]
+  },
+  "freeze_date": "2026-02-07",
+  "backtest": {
+    "first_day": "2016-10-17",
+    "last_day": "2026-12-24",
+    "days": 2565,
+    "years": 10.174603174603174,
+    "days_since_freeze": 225,
+    "rebalances_since_freeze": 6
+  },
+  "rows": {
+    "frozen": {
+      "full": {
+        "cagr": 0.19673873324706892,
+        "vol": 0.23839655982978356,
+        "sharpe": 0.6574706168536208,
+        "max_drawdown": -0.30054085555174637,
+        "total_return": 5.217451534009669,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.22884264991321457,
+        "vol": 0.3581183835712565,
+        "sharpe": 0.5273190614511964,
+        "max_drawdown": -0.2836874192162032,
+        "total_return": 0.2020080866438192,
+        "days": 225
+      }
+    },
+    "next_bar_fills_only": {
+      "full": {
+        "cagr": 0.1770641253956442,
+        "vol": 0.2378155082108319,
+        "sharpe": 0.5763464562375469,
+        "max_drawdown": -0.3005493122425493,
+        "total_return": 4.252464924757089,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.17564887229905124,
+        "vol": 0.35900123302643,
+        "sharpe": 0.37785071420371596,
+        "max_drawdown": -0.283604037028511,
+        "total_return": 0.1554412960000977,
+        "days": 225
+      }
+    },
+    "training_gap_only": {
+      "full": {
+        "cagr": 0.19673873324706892,
+        "vol": 0.23839655982978356,
+        "sharpe": 0.6574706168536208,
+        "max_drawdown": -0.30054085555174637,
+        "total_return": 5.217451534009669,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.22884264991321457,
+        "vol": 0.3581183835712565,
+        "sharpe": 0.5273190614511964,
+        "max_drawdown": -0.2836874192162032,
+        "total_return": 0.2020080866438192,
+        "days": 225
+      }
+    },
+    "corrected": {
+      "full": {
+        "cagr": 0.1770641253956442,
+        "vol": 0.2378155082108319,
+        "sharpe": 0.5763464562375469,
+        "max_drawdown": -0.3005493122425493,
+        "total_return": 4.252464924757089,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.17564887229905124,
+        "vol": 0.35900123302643,
+        "sharpe": 0.37785071420371596,
+        "max_drawdown": -0.283604037028511,
+        "total_return": 0.1554412960000977,
+        "days": 225
+      }
+    },
+    "spy": {
+      "full": {
+        "cagr": 0.14860451631211413,
+        "vol": 0.18090046579959193,
+        "sharpe": 0.6003550948974898,
+        "max_drawdown": -0.33717278101762416,
+        "total_return": 3.0945969601961156,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.09423472132268662,
+        "vol": 0.1622907520917997,
+        "sharpe": 0.3341824510863612,
+        "max_drawdown": -0.11618689740653432,
+        "total_return": 0.08372746916054141,
+        "days": 225
+      }
+    },
+    "qqq": {
+      "full": {
+        "cagr": 0.19730574034087978,
+        "vol": 0.22923619335303755,
+        "sharpe": 0.6862168579924874,
+        "max_drawdown": -0.3511871073626269,
+        "total_return": 5.247488989245231,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.13820927850944775,
+        "vol": 0.2522274218222646,
+        "sharpe": 0.3893679672095773,
+        "max_drawdown": -0.19904952969861522,
+        "total_return": 0.12253094690780486,
+        "days": 225
+      }
+    },
+    "equal_weight": {
+      "full": {
+        "cagr": 0.1370164592106442,
+        "vol": 0.1410760916702027,
+        "sharpe": 0.6876888781228936,
+        "max_drawdown": -0.2236994477834856,
+        "total_return": 2.6932147955099057,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.0658105341315709,
+        "vol": 0.16258649370303235,
+        "sharpe": 0.15874955873465343,
+        "max_drawdown": -0.13320609595965593,
+        "total_return": 0.05855710915292556,
+        "days": 225
+      }
+    },
+    "trend_switch": {
+      "full": {
+        "cagr": 0.10527922845367788,
+        "vol": 0.12180184425452692,
+        "sharpe": 0.5359461414825964,
+        "max_drawdown": -0.24315491644527698,
+        "total_return": 1.768920167904986,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.02179897709183254,
+        "vol": 0.12650073833118855,
+        "sharpe": -0.14388076424119992,
+        "max_drawdown": -0.07300309877567512,
+        "total_return": 0.019440823814367514,
+        "days": 225
+      }
+    },
+    "first_allocation": {
+      "full": {
+        "cagr": 0.24044392240196277,
+        "vol": 0.26655289907863533,
+        "sharpe": 0.7519855274311991,
+        "max_drawdown": -0.34754993528048606,
+        "total_return": 7.955920318753719,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.17628113054810135,
+        "vol": 0.3426513447212792,
+        "sharpe": 0.39772536325212926,
+        "max_drawdown": -0.2711709132033431,
+        "total_return": 0.15599609315522556,
+        "days": 225
+      }
+    },
+    "growth_four": {
+      "full": {
+        "cagr": 0.2398095708104604,
+        "vol": 0.265399835442193,
+        "sharpe": 0.7528624517703634,
+        "max_drawdown": -0.3732805549123014,
+        "total_return": 7.909430054900522,
+        "days": 2564
+      },
+      "since_freeze": {
+        "cagr": 0.18094652843266013,
+        "vol": 0.34378419226491,
+        "sharpe": 0.4099854839283909,
+        "max_drawdown": -0.271052272188684,
+        "total_return": 0.16008892356043503,
+        "days": 225
+      }
+    }
+  },
+  "probabilities": {
+    "correlation_with_and_without_gap": 0.987283122174199,
+    "mean_absolute_difference": 0.013641794278549802
+  },
+  "movement": {
+    "rebalances": 62,
+    "median_change_in_target_weights": 0.08000000058819098,
+    "below_5_percent": 25,
+    "compared": 61,
+    "by_regime": {
+      "DEFENSIVE": {
+        "rebalances": 25,
+        "growth_four": 0.33807092622134616,
+        "bonds_and_gold": 0.36538739955458227
+      },
+      "RISK_ON": {
+        "rebalances": 33,
+        "growth_four": 0.9630300624880723,
+        "bonds_and_gold": 0.004545454604485728
+      },
+      "RISK_REDUCED": {
+        "rebalances": 4,
+        "growth_four": 0.6118904646237973,
+        "bonds_and_gold": 0.10500000000979426
+      }
+    },
+    "defensive_still_mostly_growth": 6,
+    "defensive_with_bonds_and_gold_over_30": 13,
+    "fallback_basket": 4
+  },
+  "risk_on_calls": {
+    "calls_with_an_outcome": 33,
+    "followed_by_a_higher_spy": 27,
+    "share": 0.8181818181818182,
+    "share_of_all_days": 0.6941823899371069,
+    "chance_of_at_least_this_many": 0.08312164854791865,
+    "every_day": {
+      "risk_on_days": 1386,
+      "share": 0.6847041847041847,
+      "other_days": 1158,
+      "share_on_other_days": 0.7055267702936097
+    },
+    "across_start_days": {
+      "min": 0.46875,
+      "median": 0.6810924369747899,
+      "max": 0.896551724137931
+    }
+  },
+  "correlation_of_daily_returns": {
+    "growth_four": 0.8251736006428502,
+    "qqq": 0.7776540724548233,
+    "spy": 0.7430598734741661
+  },
+  "rate_shock_guard": {
+    "days": 4075,
+    "days_it_could_fire": 0,
+    "lowest_equity_risk_premium": 0.7850872785037519
+  },
+  "start_days": {
+    "count": 42,
+    "cagr": {
+      "min": 0.05935034555234453,
+      "median": 0.16059699754569567,
+      "max": 0.2603055103362739
+    },
+    "sharpe": {
+      "min": 0.09236008650808686,
+      "median": 0.5151648214084421,
+      "max": 0.9145204359791854
+    },
+    "since_freeze": {
+      "min": -0.17729615779406194,
+      "median": 0.06749117014531136,
+      "max": 0.189093609605266
+    },
+    "beat_qqq_on_sharpe": 13,
+    "beat_qqq_on_cagr": 16,
+    "beat_spy_on_sharpe": 17,
+    "rank_of_default_on_sharpe": 18
+  },
+  "same_bar_fills": {
+    "cagr_gained_at_the_default_start_day": 0.01967460785142472,
+    "cagr_gained": {
+      "min": -0.015309903432136451,
+      "median": 0.005627897681992455,
+      "max": 0.020161322047987484
+    },
+    "start_days_where_they_lost": 8,
+    "rank_of_default": 2
+  },
+  "training_gap": {
+    "start_days_where_a_decision_changes": 35,
+    "cagr_change_without_it": {
+      "min": -0.0188242324993948,
+      "median": 0.0,
+      "max": 0.017092411009901554
+    },
+    "cagr_without_it": {
+      "min": 0.05935034555234453,
+      "median": 0.16323656095975436,
+      "max": 0.24629242105002414
+    },
+    "beat_qqq_on_sharpe_without_it": 12
+  },
+  "turnover_penalty_diagnostic": {
+    "0.3": {
+      "cagr": 0.20631568581997706,
+      "vol": 0.21636836609275184,
+      "sharpe": 0.7686691396869059,
+      "max_drawdown": -0.27912010572493373,
+      "total_return": 5.742688477927764,
+      "days": 2564,
+      "median_change_in_target_weights": 0.1000000000000002,
+      "defensive_still_mostly_growth": 6
+    },
+    "0.0": {
+      "cagr": 0.19458698523659002,
+      "vol": 0.18509067259632833,
+      "sharpe": 0.8351959775614137,
+      "max_drawdown": -0.2013234784057154,
+      "total_return": 5.104642814716544,
+      "days": 2564,
+      "median_change_in_target_weights": 0.6413483511673543,
+      "defensive_still_mostly_growth": 0
+    }
+  },
+  "numerical_jitter": {
+    "runs": 20,
+    "relative_size_of_the_change": 1e-10,
+    "cagr": {
+      "min": 0.18230791231027532,
+      "median": 0.18724534417288774,
+      "max": 0.21389506058409014
+    },
+    "sharpe": {
+      "min": 0.6006550578441079,
+      "median": 0.6192943394774963,
+      "max": 0.7390453919603228
+    },
+    "since_freeze": {
+      "min": 0.15349121738604565,
+      "median": 0.15544152659364185,
+      "max": 0.2301751702913326
+    },
+    "runs_with_a_weight_moved_by_over_5_points": 20,
+    "largest_weight_change": 0.26999999998964763,
+    "largest_probability_change": 0.0,
+    "largest_relative_price_change": 4.731957048420554e-10,
+    "fallback_basket": {
+      "min": 3.0,
+      "median": 3.0,
+      "max": 7.0
+    },
+    "fallback_basket_in_the_reference_run": 4,
+    "runs_above_the_reference_cagr": 20
+  }
+}
